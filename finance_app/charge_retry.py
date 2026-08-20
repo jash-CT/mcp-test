@@ -28,6 +28,15 @@ def _is_retryable(error: Exception) -> bool:
     return True
 
 
+def _delay_for_attempt(delays: list[float], index: int) -> float:
+    """Pick backoff for this attempt; last delay repeats if the list is short."""
+    if index < 0:
+        raise ValueError("attempt index must be non-negative")
+    if not delays:
+        raise ValueError("delays must not be empty")
+    return delays[index] if index < len(delays) else delays[-1]
+
+
 def retry_charge(
     operation: Callable[[], T],
     *,
@@ -57,7 +66,9 @@ def retry_charge(
                 raise
             logger.warning("charge attempt %s failed: %s", index + 1, exc)
             if index < attempts - 1:
-                time.sleep(delays[index])
+                wait_seconds = _delay_for_attempt(delays, index)
+                logger.info("retrying charge in %s seconds", wait_seconds)
+                time.sleep(wait_seconds)
 
     assert last_error is not None
     raise last_error
