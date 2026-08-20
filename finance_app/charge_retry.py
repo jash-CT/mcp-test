@@ -37,6 +37,14 @@ def _delay_for_attempt(delays: list[float], index: int) -> float:
     return delays[index] if index < len(delays) else delays[-1]
 
 
+def _validate_backoff(backoff_seconds: tuple[float, ...]) -> None:
+    """Reject empty or negative backoff so retries cannot busy-loop."""
+    if not backoff_seconds:
+        raise ValueError("backoff_seconds must contain at least one delay")
+    if any(delay < 0 for delay in backoff_seconds):
+        raise ValueError("backoff_seconds must not contain negative delays")
+
+
 def retry_charge(
     operation: Callable[[], T],
     *,
@@ -48,8 +56,7 @@ def retry_charge(
         raise ValueError("attempts must be at least 1")
     if attempts > MAX_ATTEMPTS:
         raise ValueError(f"attempts cannot exceed {MAX_ATTEMPTS}")
-    if not backoff_seconds:
-        raise ValueError("backoff_seconds must contain at least one delay")
+    _validate_backoff(backoff_seconds)
 
     last_error: Exception | None = None
     delays = list(backoff_seconds) + [backoff_seconds[-1]] * max(0, attempts - len(backoff_seconds))
@@ -71,4 +78,5 @@ def retry_charge(
                 time.sleep(wait_seconds)
 
     assert last_error is not None
+    logger.error("charge failed after %s attempts: %s", attempts, last_error)
     raise last_error
