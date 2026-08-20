@@ -14,6 +14,18 @@ logger = logging.getLogger(__name__)
 T = TypeVar("T")
 
 DEFAULT_BACKOFF_SECONDS = (0.25, 0.5, 1.0)
+MAX_ATTEMPTS = 5
+
+
+class NonRetryableChargeError(Exception):
+    """Charge failure that must not be retried (card declined, invalid request)."""
+
+
+def _is_retryable(error: Exception) -> bool:
+    """Transient errors retry; validation and explicit declines do not."""
+    if isinstance(error, (NonRetryableChargeError, ValueError, TypeError)):
+        return False
+    return True
 
 
 def retry_charge(
@@ -25,6 +37,10 @@ def retry_charge(
     """Run ``operation`` up to ``attempts`` times with exponential-style delays."""
     if attempts < 1:
         raise ValueError("attempts must be at least 1")
+    if attempts > MAX_ATTEMPTS:
+        raise ValueError(f"attempts cannot exceed {MAX_ATTEMPTS}")
+    if not backoff_seconds:
+        raise ValueError("backoff_seconds must contain at least one delay")
 
     last_error: Exception | None = None
     delays = list(backoff_seconds) + [backoff_seconds[-1]] * max(0, attempts - len(backoff_seconds))
@@ -36,6 +52,9 @@ def retry_charge(
             return result
         except Exception as exc:
             last_error = exc
+            if not _is_retryable(exc):
+                logger.error("non-retryable charge failure on attempt %s: %s", index + 1, exc)
+                raise
             logger.warning("charge attempt %s failed: %s", index + 1, exc)
             if index < attempts - 1:
                 time.sleep(delays[index])
