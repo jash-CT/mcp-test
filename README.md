@@ -56,7 +56,7 @@ python -m finance_app.main
 uvicorn finance_app.main:app --host 127.0.0.1 --port 8000
 ```
 
-- **Health**: `GET http://127.0.0.1:8000/health`
+- **Health**: `GET http://127.0.0.1:8000/health` (includes service name, UTC timestamp, and a database ping)
 - **Docs**: `http://127.0.0.1:8000/docs`
 
 ## API overview
@@ -93,7 +93,13 @@ uvicorn finance_app.main:app --host 127.0.0.1 --port 8000
 d:\mcppp\
   finance_app/
     main.py       # FastAPI app, auth, DB, routes, middleware
+  src/
+    m1_attribution_demo.py
   requirements.txt
   .env.example
   README.md
 ```
+
+## M1 attribution demo
+
+`src/m1_attribution_demo.py` was added for authorship matching.
