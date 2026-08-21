@@ -2,52 +2,44 @@
 
 from __future__ import annotations
 
-import re
 from typing import Iterable
 
+# M1 capture probe — unique line so authored_spans can be verified locally.
+M1_CAPTURE_PROBE = "authored-span-checkpoint-20260821"
 
-_TOKEN_RE = re.compile(r"[a-z0-9]+(?:'[a-z0-9]+)?", re.IGNORECASE)
+
+def _normalize_token(raw: str) -> str:
+    token = raw.strip().lower()
+    if not token:
+        raise ValueError("empty token after normalization")
+    return token
 
 
-def normalize_tokens(text: str) -> list[str]:
-    """Split text into lowercase alphanumeric tokens, dropping punctuation."""
+def _iter_tokens(text: str) -> Iterable[str]:
     if not isinstance(text, str):
         raise TypeError("text must be a str")
-    return [match.group(0).lower() for match in _TOKEN_RE.finditer(text)]
+    for raw in text.split():
+        yield _normalize_token(raw)
 
 
 def count_words(text: str) -> dict[str, int]:
-    """Return a lowercase frequency map of normalized tokens."""
-    counts: dict[str, int] = {}
-    for token in normalize_tokens(text):
-        counts[token] = counts.get(token, 0) + 1
-    return counts
+    """Split on whitespace, lowercase each token, and return a frequency map."""
+    frequencies: dict[str, int] = {}
+    for token in _iter_tokens(text):
+        frequencies[token] = frequencies.get(token, 0) + 1
+    return frequencies
 
 
-def top_n_words(text: str, n: int = 5) -> list[tuple[str, int]]:
-    """Return the n most common tokens, ties broken alphabetically."""
-    if n < 1:
-        raise ValueError("n must be at least 1")
-    ranked = _sorted_counts(count_words(text))
-    return ranked[:n]
-
-
-def merge_counts(parts: Iterable[str]) -> dict[str, int]:
-    """Combine word counts from several strings into one map."""
-    combined: dict[str, int] = {}
-    for part in parts:
-        for token, freq in count_words(part).items():
-            combined[token] = combined.get(token, 0) + freq
-    return combined
-
-
-def _sorted_counts(counts: dict[str, int]) -> list[tuple[str, int]]:
-    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+def ranked_counts(text: str) -> list[tuple[str, int]]:
+    """Return (token, count) pairs sorted by count descending, then token."""
+    items = list(count_words(text).items())
+    items.sort(key=lambda item: (-item[1], item[0]))
+    return items
 
 
 if __name__ == "__main__":
-    sample = "Hello, hello world! Hello attribution demo."
-    frequencies = count_words(sample)
-    print(frequencies)
-    for word, freq in top_n_words(sample, n=3):
+    sample = "Hello hello world"
+    counts = count_words(sample)
+    print(counts)
+    for word, freq in ranked_counts(sample):
         print(f"{word}: {freq}")
